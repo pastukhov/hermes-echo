@@ -8,3 +8,9 @@
 cmake_minimum_required(VERSION 3.16)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(hermes_voice_terminal)
+
+if(VOICE_BOARD_CORES3_LITE AND NOT CONFIG_SPIRAM_MODE_QUAD)
+  message(FATAL_ERROR
+    "CoreS3 Lite requires quad SPI PSRAM. Set CONFIG_SPIRAM_MODE_QUAD=y or "
+    "remove the generated firmware/sdkconfig.cores3-lite and rebuild.")
+endif()

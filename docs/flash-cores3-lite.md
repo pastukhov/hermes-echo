@@ -19,6 +19,11 @@ pio device monitor --port /dev/ttyACM0 --baud 115200
 `pio run -e sticks3`. Для первого старта через портал соберите образ без
 переменных `HERMES_WIFI_SSID`, `HERMES_WIFI_PASSWORD` и `HERMES_GATEWAY_URL`.
 
+Если CoreS3 Lite уже собирали с octal PSRAM, перенесите сгенерированный
+`firmware/sdkconfig.cores3-lite` из дерева проекта и пересоберите образ.
+Профиль заново сгенерирует файл с quad SPI PSRAM. При запуске журнал должен
+показать `Found 8MB PSRAM device` и `SPI SRAM memory test OK`.
+
 ## Первый запуск и настройки
 
 1. На устройстве без сохранённого Wi-Fi появятся QR-код, SSID

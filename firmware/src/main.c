@@ -23,8 +23,8 @@
  *                     it has actually finished playing (not just queued)
  *                     before returning to IDLE.
  *
- *   Button read   : button_driver (include/button_driver.h), unchanged.
- *   State display : board_sticks3_display_update() renders the LCD.
+ *   Button read   : button_driver (include/button_driver.h).
+ *   State display : board_display_update() renders the LCD.
  *
  * Loopback (Milestone 1 hardware smoke test): there is no backend turn to
  * fetch a reply from yet (networking is Milestone 2, out of scope here),
@@ -79,7 +79,7 @@
 #include "hardware.h"
 #include "http_session.h"
 #include "http_voice_client.h"
-#include "board_sticks3.h"
+#include "board.h"
 #include "voice_config_httpd.h"
 #include "voice_settings.h"
 #include "voice_turn_http.h"
@@ -107,6 +107,7 @@
 typedef struct {
   state_machine_t sm;
   button_driver_t btn;
+  bool touch_input;
   uint32_t boot_ticks;
   bool error_ack_ready;
   bool error_ack_pressed;
@@ -331,7 +332,7 @@ static void enter_state(state_t next, const char* error_what) {
       hw_report_error(error_what);
     }
   }
-  if (next == STATE_IDLE) {
+  if (next == STATE_IDLE && !app.touch_input) {
     button_reset(&app.btn); /* don't let a stale hold re-trigger */
   }
 }
@@ -596,12 +597,12 @@ static bool playback_finished(void) {
 
 #endif
 
-void app_init(void) {
+void app_init_with_touch(bool touch) {
+  app.touch_input = touch;
   state_machine_init(&app.sm);
-  /* MAX_RECORD_SECONDS is the configurable cap from spec section 7;
-   * button_driver auto-fires MAX_RECORD_TIMEOUT, which the RECORDING tick
-   * treats like a release, so a held button never records past the limit. */
-  button_init(&app.btn, BUTTON_DEBOUNCE_MS_DEFAULT, MAX_RECORD_SECONDS_DEFAULT);
+  /* The recording cap applies even after the first touch is released. */
+  button_init(&app.btn, touch ? 0 : BUTTON_DEBOUNCE_MS_DEFAULT,
+              MAX_RECORD_SECONDS_DEFAULT);
   app.boot_ticks = 0;
   app.error_ack_ready = false;
   app.error_ack_pressed = false;
@@ -619,7 +620,7 @@ void app_init(void) {
   uint8_t sta_mac[6];
   ESP_ERROR_CHECK(esp_read_mac(sta_mac, ESP_MAC_WIFI_STA));
   voice_settings_set_device_id_from_mac(&voice_settings, sta_mac);
-  board_sticks3_display_set_device_id(voice_settings.device_id);
+  board_display_set_device_id(voice_settings.device_id);
   ESP_LOGI("power", "Battery idle sleep timeout: %lu seconds",
            (unsigned long)voice_settings.sleep_timeout_seconds);
   app.turn_task_active = false;
@@ -644,11 +645,11 @@ void app_init(void) {
     }
   }
   if (voice_wifi_first_profile(voice_settings.wifi) >= 0) {
-    if (!board_sticks3_wifi_start(voice_settings.wifi)) {
-      (void)board_sticks3_wifi_start_ap();
+    if (!board_wifi_start(voice_settings.wifi)) {
+      (void)board_wifi_start_ap();
     }
   } else {
-    (void)board_sticks3_wifi_start_ap();
+    (void)board_wifi_start_ap();
   }
   voice_wireguard_start(&voice_settings.wireguard);
   voice_config_httpd_start(&voice_settings);
@@ -661,6 +662,14 @@ void app_init(void) {
   };
   if (http_voice_client_init(&voice_client, &cfg) == 0)
     http_session_bind_transport(&app.session, http_voice_client_transport(&voice_client));
+#endif
+}
+
+void app_init(void) {
+#ifdef VOICE_BOARD_CORES3_LITE
+  app_init_with_touch(true);
+#else
+  app_init_with_touch(false);
 #endif
 }
 
@@ -735,6 +744,11 @@ void app_tick(void) {
 
   state_t s = state_machine_get_state(&app.sm);
 
+  /* Consume contact edges during processing and playback, including
+   * contacts that are still down when the terminal becomes idle. */
+  bool touch_down = app.touch_input && hw_button_raw();
+  button_event_t touch_event = app.touch_input ?
+      button_poll(&app.btn, touch_down, now) : BUTTON_EVENT_NONE;
   switch (s) {
     case STATE_BOOT:
       if (++app.boot_ticks >= APP_BOOT_TICKS) {
@@ -759,13 +773,17 @@ void app_tick(void) {
         }
         break;
       }
-      button_event_t ev = button_poll(&app.btn, hw_button_raw(), now);
+      button_event_t ev = app.touch_input ? touch_event : button_poll(&app.btn, hw_button_raw(), now);
       if (ev == BUTTON_EVENT_PRESSED) {
 #ifdef ESP_PLATFORM
-        if (!board_sticks3_network_ready()) break;
+        if (!board_network_ready() || (app.touch_input && !app.turn_http_ready)) break;
 #endif
-        if (recording_start()) enter_state(STATE_RECORDING, NULL);
-        else enter_state(STATE_ERROR, "voice recording start failed");
+        if (recording_start()) {
+          button_recording_started(&app.btn, now);
+          enter_state(STATE_RECORDING, NULL);
+        } else {
+          enter_state(STATE_ERROR, "voice recording start failed");
+        }
       }
       break;
     }
@@ -790,16 +808,9 @@ void app_tick(void) {
 #endif
       recording_capture();
       recording_drain();
-      button_event_t ev = button_poll(&app.btn, hw_button_raw(), now);
-      if (ev == BUTTON_EVENT_RELEASED ||
-          ev == BUTTON_EVENT_MAX_RECORD_TIMEOUT) {
-        /*
-         * Normal finish (release, or the MAX_RECORD_SECONDS auto-finish
-         * from spec section 7: the button driver fires
-         * MAX_RECORD_TIMEOUT at the configurable limit). Stop the
-         * microphone and send the terminal body, closing the session
-         * gracefully.
-         */
+      button_event_t ev = app.touch_input ? touch_event : button_poll(&app.btn, hw_button_raw(), now);
+      if (button_finishes_recording(&app.btn, ev, app.touch_input, now)) {
+        /* Stop capture and finish uploading the buffered audio exactly once. */
         hw_audio_capture_stop();
 #ifndef ESP_PLATFORM
         session_close_or_abort();
@@ -831,8 +842,8 @@ void app_tick(void) {
           recording_drain();
           if (ring_buffer_empty(&app.rb)) app.turn_upload_finished = true;
         }
-        button_event_t event = button_poll(&app.btn, hw_button_raw(), now);
-        if (event == BUTTON_EVENT_PRESSED) app.turn_cancel_requested = true;
+        if (!app.touch_input && button_poll(&app.btn, hw_button_raw(), now) == BUTTON_EVENT_PRESSED)
+          app.turn_cancel_requested = true;
         if (app.turn_storage_failed || app.turn_result == VOICE_TURN_FAILED) {
           if (app.turn_task_active) app.turn_cancel_requested = true;
           enter_state(STATE_ERROR, "voice turn failed");
@@ -938,8 +949,8 @@ void app_tick(void) {
 #endif
 
     case STATE_ERROR: {
-      bool raw_pressed = hw_button_raw();
-      button_event_t ev = button_poll(&app.btn, raw_pressed, now);
+      bool raw_pressed = app.touch_input ? touch_down : hw_button_raw();
+      button_event_t ev = app.touch_input ? touch_event : button_poll(&app.btn, raw_pressed, now);
       if (!app.error_ack_ready) {
         if (!raw_pressed && !button_is_pressed(&app.btn))
           app.error_ack_ready = true;
@@ -963,7 +974,7 @@ void app_tick(void) {
 
 #ifdef VOICE_WITH_MAIN
 static void voice_main_loop(void) {
-  board_sticks3_log_memory();
+  board_log_memory();
   app_init();
   for (;;) {
     app_tick();
@@ -974,8 +985,8 @@ static void voice_main_loop(void) {
     else if (app.turn_client.status == VOICE_TURN_STATUS_SYNTHESIZING)
       phase = SCREEN_PROCESSING_SYNTHESIZING;
 #endif
-    board_sticks3_display_update(app_state(), hw_clock_ms(), phase);
-    board_sticks3_power_tick(
+    board_display_update(app_state(), hw_clock_ms(), phase, app.turn_http_ready);
+    board_power_tick(
       (app_state() != STATE_IDLE && app_state() != STATE_ERROR) || app.turn_task_active,
       hw_clock_ms(), voice_settings.sleep_timeout_seconds * 1000U);
     /* Keep the USB/Wi-Fi/I2S system tasks and watchdog serviced. */

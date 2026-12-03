@@ -1,6 +1,6 @@
-# Hermes Voice Terminal · StickS3
+# Hermes Voice Terminal · StickS3 и CoreS3 Lite
 
-Голосовой терминал на M5Stack StickS3: удерживайте кнопку, скажите фразу и отпустите её — устройство отправит запись в Voice Gateway и воспроизведёт ответ.
+На M5Stack StickS3 удерживайте KEY1 для записи и отпустите для отправки. На M5Stack CoreS3 Lite коснитесь **ЗАПИСАТЬ**, скажите фразу и коснитесь **ОТПРАВИТЬ**. Устройство передаёт запись в Voice Gateway и воспроизводит ответ.
 
 Документация: [Русский](docs/ru/index.md) · [English](docs/en/index.md).
 
@@ -12,7 +12,7 @@
 
 1. [Настройте и запустите Voice Gateway](docs/development.md#запуск-шлюза).
 2. Если хотите отвечать через Codex, настройте [host-side Codex Agent](deploy/codex-voice-agent.md). Для Hermes этот шаг не нужен.
-3. Подключите StickS3 к Wi-Fi через [setup portal и прошейте устройство](docs/flash-sticks3.md).
+3. Соберите прошивку и настройте Wi-Fi для своей платы. [StickS3](docs/flash-sticks3.md) · [CoreS3 Lite](docs/flash-cores3-lite.md).
 4. Посмотрите [архитектуру и путь голосового запроса](docs/architecture.md), [HTTP-протокол](docs/protocol.md) или полный [указатель документации](docs/index.md).
 
 ## Быстрый запуск шлюза
@@ -29,11 +29,11 @@ curl --fail http://127.0.0.1:8080/health/ready
 
 Compose запускает gateway с `network_mode: host`, поэтому он может обращаться к локальным сервисам на хосте. Проверьте сетевую изоляцию перед запуском в общей или недоверенной сети; не публикуйте gateway в Internet. Остальные проверки и запуск без Docker описаны в [руководстве разработки](docs/development.md).
 
-## Подключение StickS3
+## Подключение
 
-Без сохранённых Wi-Fi настроек устройство поднимает открытую сеть `Hermes-StickS3-Setup-XX`, где `XX` — последние два hex-символа Wi-Fi MAC. Телефон обычно предлагает открыть setup portal автоматически; если нет, перейдите на `http://192.168.4.1/`.
+Без сохранённых Wi-Fi настроек устройство поднимает открытую сеть `Hermes-StickS3-Setup-XX` или `Hermes-CoreS3-Setup-XX`, где `XX` — последние два hex-символа Wi-Fi MAC. Телефон обычно предлагает открыть setup portal автоматически; если нет, перейдите на `http://192.168.4.1/`.
 
-Внизу setup portal есть кнопка **«Сбросить все настройки»** с подтверждением. Она удаляет все Wi-Fi сети и пароли, параметры gateway, токен и ключи WireGuard, возвращает таймер сна к 30 секундам и перезагружает устройство в режим настройки. Для повторной настройки подключитесь к `Hermes-StickS3-Setup-XX` и откройте `http://192.168.4.1/`.
+Внизу setup portal есть кнопка **«Сбросить все настройки»** с подтверждением. Она удаляет все Wi-Fi сети и пароли, параметры gateway, токен и ключи WireGuard, возвращает таймер сна к 30 секундам и перезагружает устройство в режим настройки. Для повторной настройки подключитесь к setup AP устройства и откройте `http://192.168.4.1/`.
 
 В веб-форме выберите сеть и укажите базовый адрес Gateway, например
 `http://192.168.1.10:8080`, и device token. Выбора версии протокола нет.
@@ -50,7 +50,7 @@ Compose запускает gateway с `network_mode: host`, поэтому он 
 
 | Путь | Назначение |
 | --- | --- |
-| `firmware/` | ESP-IDF/PlatformIO прошивка M5Stack StickS3 |
+| `firmware/` | ESP-IDF/PlatformIO прошивка для StickS3 и CoreS3 Lite |
 | `backend/` | FastAPI Voice Gateway, Hermes/Codex orchestration, STT/TTS, archive и voice jobs |
 | `agent_service/` | локальный host-side адаптер Codex Python SDK |
 | `deploy/` | systemd unit и установка Codex adapter |
@@ -71,7 +71,7 @@ Compose запускает gateway с `network_mode: host`, поэтому он 
 `hermes-7ce8b1e4b780.local`. Имя постоянно, не зависит от выбранной Wi-Fi сети
 и сохраняется после сброса настроек. Устройства можно обнаружить через DNS-SD
 по сервису `_hermes._tcp`; также публикуется `_http._tcp` (порт 80).
-TXT-записи содержат модель `StickS3`, путь `/` и `access=local-wifi-and-setup`.
+TXT-записи содержат модель платы, путь `/` и `access=local-wifi-and-setup`.
 
 В Linux с Avahi: `avahi-browse -rt _hermes._tcp` или
 `avahi-resolve-host-name -4 hermes-7ce8b1e4b780.local`.

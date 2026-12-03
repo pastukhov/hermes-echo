@@ -44,6 +44,28 @@ screen_ui_view_t screen_ui_view_with_network(state_t state, screen_processing_ph
 }
 
 
+screen_touch_area_t screen_ui_touch_area(screen_touch_area_t previous, bool down,
+                                         unsigned x, unsigned y) {
+  if (!down) return SCREEN_TOUCH_NONE;
+  if (previous != SCREEN_TOUCH_NONE) return previous;
+  if (x >= SCREEN_ACTION_X && x < SCREEN_ACTION_X + SCREEN_ACTION_WIDTH &&
+      y >= SCREEN_ACTION_Y && y < SCREEN_ACTION_Y + SCREEN_ACTION_HEIGHT)
+    return SCREEN_TOUCH_ACTION;
+  if (x >= SCREEN_SETUP_X && x < SCREEN_SETUP_X + SCREEN_SETUP_WIDTH &&
+      y >= SCREEN_SETUP_Y && y < SCREEN_SETUP_Y + SCREEN_SETUP_HEIGHT)
+    return SCREEN_TOUCH_SETUP;
+  return SCREEN_TOUCH_OTHER;
+}
+
+const char *screen_ui_touch_action(state_t state, bool ready) {
+  switch (state) {
+    case STATE_IDLE: return ready ? "ЗАПИСАТЬ" : NULL;
+    case STATE_RECORDING: return "ОТПРАВИТЬ";
+    case STATE_ERROR: return "СБРОС";
+    default: return NULL;
+  }
+}
+
 // Fixed version 3: 29 modules plus a four-module quiet zone, at 3 px/module.
 // Cache encoding because the status screen refreshes every 180 ms.
 bool screen_ui_draw_setup(uint16_t *pixels, int width, int height, const char *ssid) {

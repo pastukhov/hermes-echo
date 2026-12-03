@@ -64,6 +64,7 @@ static void test_battery_sleep_policy(void) {
 /* app API (declared here; test build has no VOICE_WITH_MAIN, so main() is
  * not compiled into main.c). */
 void app_init(void);
+void app_init_with_touch(bool touch);
 void app_tick(void);
 state_t app_state(void);
 http_session_state_t app_session_state(void);
@@ -329,8 +330,86 @@ static void test_full_state_machine_scenario(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, failures, "scenario had CHECK() failures, see stdout above");
 }
 
+static void test_touch_starts_and_sends_once_per_turn(void) {
+  hw_fake_reset(&g_hw_fake);
+  app_init_with_touch(true);
+  tick_to(100);
+  TEST_ASSERT_EQUAL(STATE_IDLE, app_state());
+
+  hw_fake_set_button(&g_hw_fake, true);
+  hw_fake_set_playback_drained(&g_hw_fake, false);
+  tick_to(200);
+  TEST_ASSERT_EQUAL(STATE_RECORDING, app_state());
+  TEST_ASSERT_EQUAL(1, g_hw_fake.capture_start_calls);
+  hw_fake_set_button(&g_hw_fake, false);
+  tick_to(300);
+  TEST_ASSERT_EQUAL(STATE_RECORDING, app_state());
+  TEST_ASSERT_EQUAL(0, g_hw_fake.capture_stop_calls);
+
+  hw_fake_set_button(&g_hw_fake, true);
+  tick_to(310);
+  TEST_ASSERT_EQUAL(STATE_PROCESSING, app_state());
+  TEST_ASSERT_EQUAL(1, g_hw_fake.capture_stop_calls);
+  tick_to(320);
+  TEST_ASSERT_EQUAL(STATE_PLAYING, app_state());
+  hw_fake_set_button(&g_hw_fake, false);
+  tick_to(330);
+  hw_fake_set_button(&g_hw_fake, true);
+  tick_to(340);
+  TEST_ASSERT_EQUAL(STATE_PLAYING, app_state());
+
+  hw_fake_set_playback_drained(&g_hw_fake, true);
+  tick_to(450);
+  TEST_ASSERT_EQUAL(STATE_IDLE, app_state());
+  TEST_ASSERT_EQUAL(1, g_hw_fake.capture_start_calls);
+  TEST_ASSERT_EQUAL(1, g_hw_fake.playback_start_calls);
+  hw_fake_set_button(&g_hw_fake, false);
+  tick_to(460);
+  hw_fake_set_button(&g_hw_fake, true);
+  tick_to(470);
+  TEST_ASSERT_EQUAL(STATE_RECORDING, app_state());
+  TEST_ASSERT_EQUAL(2, g_hw_fake.capture_start_calls);
+}
+
+static void test_touch_requires_fresh_contact_after_error_and_times_out_after_release(void) {
+  hw_fake_reset(&g_hw_fake);
+  app_init_with_touch(true);
+  tick_to(100);
+  hw_fake_set_button(&g_hw_fake, true);
+  tick_to(110);
+  app_test_simulate_ring_overflow();
+  tick_to(120);
+  TEST_ASSERT_EQUAL(STATE_ERROR, app_state());
+  tick_to(130);
+  TEST_ASSERT_EQUAL(STATE_ERROR, app_state());
+  acknowledge_error();
+  TEST_ASSERT_EQUAL(STATE_IDLE, app_state());
+
+  hw_fake_set_button(&g_hw_fake, true);
+  tick_to(g_hw_fake.clock_ms + 10);
+  TEST_ASSERT_EQUAL(STATE_RECORDING, app_state());
+  uint32_t started = g_hw_fake.clock_ms;
+  hw_fake_set_button(&g_hw_fake, false);
+  tick_to(started + 10);
+  TEST_ASSERT_EQUAL(STATE_RECORDING, app_state());
+  hw_fake_set_clock(&g_hw_fake, started + MAX_RECORD_SECONDS_DEFAULT * 1000u);
+  app_tick();
+  TEST_ASSERT_EQUAL(STATE_PROCESSING, app_state());
+
+  hw_fake_set_button(&g_hw_fake, true);
+  hw_fake_set_playback_drained(&g_hw_fake, false);
+  TEST_ASSERT_EQUAL(STATE_PLAYING, step_tick());
+  hw_fake_set_playback_drained(&g_hw_fake, true);
+  tick_to(g_hw_fake.clock_ms + 100);
+  TEST_ASSERT_EQUAL(STATE_IDLE, app_state());
+  TEST_ASSERT_EQUAL(2, g_hw_fake.capture_start_calls);
+
+}
+
 int main(void) {
   UNITY_BEGIN();
+  RUN_TEST(test_touch_starts_and_sends_once_per_turn);
+  RUN_TEST(test_touch_requires_fresh_contact_after_error_and_times_out_after_release);
   RUN_TEST(test_battery_sleep_policy);
   RUN_TEST(test_full_state_machine_scenario);
   RUN_TEST(test_ring_buffer_overflow_recovery);

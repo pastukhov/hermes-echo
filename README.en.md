@@ -1,6 +1,6 @@
-# Hermes Voice Terminal · StickS3
+# Hermes Voice Terminal · StickS3 and CoreS3 Lite
 
-A push-to-talk voice terminal built around the M5Stack StickS3. Hold the button, speak, and release it; the device sends the recording to Voice Gateway and plays the reply.
+On the M5Stack StickS3, hold KEY1 to record and release it to send. On the M5Stack CoreS3 Lite, tap **ЗАПИСАТЬ** to record and **ОТПРАВИТЬ** to send. The device sends the recording to Voice Gateway and plays the reply.
 
 Documentation: [English](docs/en/index.md) · [Русский](docs/ru/index.md).
 
@@ -22,9 +22,11 @@ curl --fail http://127.0.0.1:8080/health/ready
 
 Compose uses `network_mode: host`, allowing the gateway to reach host-local services. Check network isolation before running on a shared or untrusted network; never expose the gateway directly to the Internet. See the [development guide](docs/en/development.md) for other checks and non-Docker startup.
 
-## Connect the StickS3
+## Connect a device
 
-Without saved Wi-Fi settings, the device creates the open network `Hermes-StickS3-Setup-XX`, where `XX` is the final byte of the Wi-Fi MAC in hexadecimal. Your phone may offer to open the setup portal. If not, browse to `http://192.168.4.1/`.
+Choose the build and setup guide for your device. [StickS3](docs/en/flash-sticks3.md) · [CoreS3 Lite (Russian)](docs/flash-cores3-lite.md).
+
+Without saved Wi-Fi settings, the device creates the open network `Hermes-StickS3-Setup-XX` or `Hermes-CoreS3-Setup-XX`, where `XX` is the final byte of the Wi-Fi MAC in hexadecimal. Your phone may offer to open the setup portal. If not, browse to `http://192.168.4.1/`.
 
 In the setup form, choose a network and enter the gateway endpoint:
 
@@ -43,7 +45,7 @@ With v1, one synchronous HTTP request handles the turn. With v2, the gateway fir
 
 | Path | Purpose |
 | --- | --- |
-| `firmware/` | ESP-IDF/PlatformIO firmware for M5Stack StickS3 |
+| `firmware/` | ESP-IDF/PlatformIO firmware for StickS3 and CoreS3 Lite |
 | `backend/` | FastAPI gateway, Hermes/Codex orchestration, STT/TTS, archive, and v2 jobs |
 | `agent_service/` | Local host-side Codex Python SDK adapter |
 | `deploy/` | systemd unit and Codex adapter installation guide |

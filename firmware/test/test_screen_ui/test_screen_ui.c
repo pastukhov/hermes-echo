@@ -145,8 +145,43 @@ void test_setup_screen_renders_network_and_address_without_clipping(void) {
   }
 }
 
+static void test_core_touch_latches_the_area_until_contact_ends(void) {
+  screen_touch_area_t area = screen_ui_touch_area(SCREEN_TOUCH_NONE, true,
+                                                 SCREEN_ACTION_X - 1, SCREEN_ACTION_Y);
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_OTHER, area);
+  area = screen_ui_touch_area(area, true, SCREEN_ACTION_X, SCREEN_ACTION_Y);
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_OTHER, area);
+  area = screen_ui_touch_area(area, false, 0, 0);
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_NONE, area);
+  area = screen_ui_touch_area(area, true, SCREEN_ACTION_X, SCREEN_ACTION_Y);
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_ACTION, area);
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_ACTION, screen_ui_touch_area(area, true, 0, 0));
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_OTHER, screen_ui_touch_area(SCREEN_TOUCH_NONE, true,
+      SCREEN_ACTION_X + SCREEN_ACTION_WIDTH, SCREEN_ACTION_Y));
+  TEST_ASSERT_EQUAL(SCREEN_TOUCH_SETUP, screen_ui_touch_area(SCREEN_TOUCH_NONE, true,
+      SCREEN_SETUP_X, SCREEN_SETUP_Y));
+}
+
+static void test_core_action_labels_match_available_states(void) {
+  TEST_ASSERT_NULL(screen_ui_touch_action(STATE_BOOT, true));
+  TEST_ASSERT_NULL(screen_ui_touch_action(STATE_IDLE, false));
+  TEST_ASSERT_EQUAL_STRING("ЗАПИСАТЬ", screen_ui_touch_action(STATE_IDLE, true));
+  TEST_ASSERT_EQUAL_STRING("ОТПРАВИТЬ", screen_ui_touch_action(STATE_RECORDING, false));
+  TEST_ASSERT_NULL(screen_ui_touch_action(STATE_PROCESSING, true));
+  TEST_ASSERT_NULL(screen_ui_touch_action(STATE_PLAYING, true));
+  TEST_ASSERT_EQUAL_STRING("СБРОС", screen_ui_touch_action(STATE_ERROR, false));
+  TEST_ASSERT_LESS_THAN_INT(SCREEN_ACTION_WIDTH,
+      screen_font_measure(SCREEN_FONT_HINT, screen_ui_touch_action(STATE_RECORDING, false)));
+
+  static uint16_t setup[320 * 240];
+  TEST_ASSERT_TRUE(screen_ui_draw_setup(setup, 320, 240, "Hermes-CoreS3-Setup-ab"));
+  TEST_ASSERT_EQUAL_HEX16(0xffff, setup[75 * 320 + (320 - 111) / 2]);
+}
+
 int main(void) {
   UNITY_BEGIN();
+  RUN_TEST(test_core_touch_latches_the_area_until_contact_ends);
+  RUN_TEST(test_core_action_labels_match_available_states);
   RUN_TEST(test_setup_screen_renders_network_and_address_without_clipping);
   RUN_TEST(test_idle_waits_for_wifi_and_vpn_before_showing_ready);
   RUN_TEST(test_each_voice_state_has_clear_screen_copy_and_accent);

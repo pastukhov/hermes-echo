@@ -9,6 +9,7 @@ void button_init(button_driver_t* b, uint32_t debounce_ms,
   b->raw_since_ms = 0;
   b->debounced = false;
   b->is_pressed = false;
+  b->recording_started_ms = 0;
   b->press_ms = 0;
   b->debounce_ms = debounce_ms;
   b->max_record_ms = max_record_seconds * 1000u;
@@ -65,6 +66,19 @@ void button_reset(button_driver_t* b) {
   b->raw_since_ms = 0;
   b->debounced = false;
   b->is_pressed = false;
+  b->recording_started_ms = 0;
   b->press_ms = 0;
   b->timeout_fired = false;
+}
+
+void button_recording_started(button_driver_t* b, uint32_t now_ms) {
+  b->recording_started_ms = now_ms;
+}
+
+bool button_finishes_recording(const button_driver_t* b, button_event_t event,
+                               bool touch, uint32_t now_ms) {
+  if (!touch)
+    return event == BUTTON_EVENT_RELEASED || event == BUTTON_EVENT_MAX_RECORD_TIMEOUT;
+  return event == BUTTON_EVENT_PRESSED ||
+         (b->max_record_ms && now_ms - b->recording_started_ms >= b->max_record_ms);
 }

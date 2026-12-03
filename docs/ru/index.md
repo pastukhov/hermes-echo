@@ -6,6 +6,7 @@
 
 - [Обзор проекта и быстрый старт](../../README.md)
 - [Настройка и прошивка M5Stack StickS3](../flash-sticks3.md)
+- [Настройка и прошивка M5Stack CoreS3 Lite](../flash-cores3-lite.md)
 - [Архитектура и путь голосового запроса](../architecture.md)
 - [HTTP-протокол v1 и v2](../protocol.md)
 

@@ -11,6 +11,7 @@
 
 - [Быстрый старт и обзор](../README.md)
 - [Подключение Wi-Fi, gateway и прошивка StickS3](flash-sticks3.md)
+- [Настройка и прошивка M5Stack CoreS3 Lite](flash-cores3-lite.md)
 - [Сохранённые Wi-Fi сети и подключение по QR](wifi-profiles-sticks3.md)
 - [WireGuard и режим настройки](wireguard-sticks3.md)
 - [LLM Wiki, Ramble your idea, then build и Git-синхронизация](voice-knowledge.md)

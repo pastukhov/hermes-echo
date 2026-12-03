@@ -28,6 +28,7 @@ typedef struct {
   uint32_t raw_since_ms; // now_ms when raw last changed
   bool debounced;        // last accepted (debounced) level
   bool is_pressed;       // logical pressed state
+  uint32_t recording_started_ms;
   uint32_t press_ms;     // now_ms at debounced press (0 if not pressed)
   uint32_t debounce_ms;
   uint32_t max_record_ms;
@@ -49,6 +50,10 @@ void button_init(button_driver_t* b, uint32_t debounce_ms,
  */
 button_event_t button_poll(button_driver_t* b, bool raw_pressed,
                            uint32_t now_ms);
+
+void button_recording_started(button_driver_t* b, uint32_t now_ms);
+bool button_finishes_recording(const button_driver_t* b, button_event_t event,
+                               bool touch, uint32_t now_ms);
 
 bool button_is_pressed(const button_driver_t* b);
 

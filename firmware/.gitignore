@@ -3,3 +3,4 @@
 .vscode/
 .venv/
 sdkconfig.esp32dev
+sdkconfig.cores3-lite

@@ -17,5 +17,5 @@ uvicorn==0.41.0
 httpx==0.28.1
 pydantic==2.13.4
 prometheus-client==0.26.0
-anyio==4.12.1
+anyio==4.14.2
 PyYAML==6.0.3

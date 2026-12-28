@@ -8,4 +8,4 @@ httpx==0.28.1
 pydantic==2.13.4
 
 # Test runner for the host service.
-pytest==9.0.2
+pytest==9.0.3
